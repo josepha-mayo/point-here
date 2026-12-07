@@ -48,7 +48,7 @@ $('prepare').onclick=()=>{try{
  const p=makeQuestion(current,$('draft').value.trim());const link=new URL(peer);link.hash='question='+encode(p);$('share-url').value=link.href;$('open-reader').href=link.href;$('share').hidden=false;status('Handoff ready.');
  }catch(e){status(e.message);}};
 function restore(){
- const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('received').replaceChildren();$('received').hidden=true;status('');draw();
+ const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('share').hidden=true;$('received').replaceChildren();$('received').hidden=true;status('');draw();
  try{if(!value){const a=landing(params);if(a){findChart(rows,a);select(a);status('Exact reading ready.');}return;}const p=decode(value);if(p.kind!=='reply')throw Error('The chart needs a reply link.');const origin=findChart(rows,p.original), answer=findChart(rows,p.anchor);received=p;select(p.anchor);
  const tags=[['h3','Reply received'],['p','Original: '+label(p.original)+' · '+direction(origin)],['p','Reply points to: '+label(p.anchor)+' · '+direction(answer)],['blockquote',p.text]];
  $('received').replaceChildren(...tags.map(([tag,copy])=>{const n=document.createElement(tag);n.textContent=copy;return n;}));$('received').hidden=false;

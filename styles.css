@@ -18,3 +18,6 @@
 /* The page's dark input background stays dark inside the light agent panel. */
 #agent-ui :is(.ns-input,.ns-settings-body input){color:var(--text)}
 #agent-ui :is(.ns-input,.ns-settings-body input)::placeholder{color:#adbdd0;opacity:1}
+
+/* Help text and controls inside the light-background agent need darker ink. */
+#agent-ui .ns-app{--ns-muted:#536174}

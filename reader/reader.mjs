@@ -26,13 +26,23 @@ $('draft').addEventListener('input',()=>{$('share').hidden=true;});
 $('prepare').onclick=()=>{try{const p=makeReply(question,selected,$('draft').value.trim());const url=new URL(peer);url.hash='reply='+encode(p);
  $('open-chart').href=url.href;$('share-url').value=url.href;$('share').hidden=false;status('Reply link ready.');
  }catch(e){status(e.message);}};
+// Keep drafts local to this tab and attached to the exact question and reply point.
+const drafts=new Map();
+const draftKey=p=>JSON.stringify([p.id,p.anchor.revision,p.anchor.station,p.anchor.time,p.text]);
 function loadLink(){
+ if(question){
+  const key=draftKey(question), text=$('draft').value;
+  drafts.delete(key);
+  if(text)drafts.set(key,{text,selected});
+  if(drafts.size>24)drafts.delete(drafts.keys().next().value);
+ }
+ $('draft').value='';
  const params=new URLSearchParams(location.hash.slice(1));
  question=null;$('reading-live').textContent='';$('thread').hidden=true;$('editor').hidden=true;$('share').hidden=true;$('empty').hidden=false;status('');
  try{
   if(params.has('question')){
    const p=decode(params.get('question'));if(p.kind!=='question')throw Error('The reader needs a question link.');
-   findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;set(p.anchor);
+   findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;const saved=drafts.get(draftKey(p));$('draft').value=saved?.text??'';set(saved?.selected??p.anchor);
   }else{const a=landing(params);if(a){set(a);status('Exact reading ready.');}}
  }catch(e){status(e.message);}
 }

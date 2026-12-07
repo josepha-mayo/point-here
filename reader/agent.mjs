@@ -6,6 +6,35 @@ const status=document.getElementById('agent-status');
 const root=new URL('./',import.meta.url);
 try {
  const {engine}=await boot('#agent-ui',{originUrl:root.href,sandboxWorkerUrl:new URL('runtime/sandbox-worker.js',root).href});
+ // Expose the vendor splitter's existing keyboard/pointer resize as a
+ // labeled value that follows the rendered pane, not a fixed ARIA number.
+ const divider=document.querySelector('#agent-ui .ns-split');
+ const pane=document.querySelector('#agent-ui .ns-main');
+ const rail=document.querySelector('#agent-ui .ns-agents');
+ const layout=document.querySelector('#agent-ui .ns-app');
+ if(divider&&pane&&rail&&layout){
+   pane.id='point-here-agent-chat';
+   divider.setAttribute('aria-label','Chat panel width');
+   divider.setAttribute('aria-controls',pane.id);
+   const agentDetails=layout.closest('details');
+   const sync=()=>{
+     if(agentDetails&&!agentDetails.open)return;
+     const columns=getComputedStyle(layout).gridTemplateColumns.split(/ +/).map(parseFloat);
+     if(columns.length!==3||!columns.every(Number.isFinite))return;
+     const [left,,right]=columns;
+     const width=left+right;
+     const value=Math.round(100*left/width);
+     divider.setAttribute('aria-valuemin','0');
+     divider.setAttribute('aria-valuemax','100');
+     divider.setAttribute('aria-valuenow',String(value));
+     divider.setAttribute('aria-valuetext',value+'% chat width');
+   };
+   const watch=new MutationObserver(sync);
+   watch.observe(layout,{attributes:true,attributeFilter:['style']});
+   agentDetails?.addEventListener('toggle',sync);
+   window.addEventListener('resize',sync);
+   sync();
+ }
  const draftButton=document.getElementById('draft-peer-check');
  const widgetInput=document.getElementById('ns-input');
  const inputBar=document.querySelector('#agent-ui .ns-inputbar');
