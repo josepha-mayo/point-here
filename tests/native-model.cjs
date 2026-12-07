@@ -22,7 +22,8 @@ function completion(body){
 const sites=site;
 async function run(browser,side,allow){
  const desk=sites[side], other=side==='chart'?'reader':'chart', peer=sites[other];
- const ctx=await browser.newContext({ignoreHTTPSErrors:!!tls});
+ const width=Number(process.env.POINT_HERE_NARROW_WIDTH)||0;
+ const ctx=await browser.newContext({ignoreHTTPSErrors:!!tls,...(width?{isMobile:true,hasTouch:true,viewport:{width,height:850}}:{})});
  const traffic=[], calls=[], chunks=[];
  try{
   const page=await ctx.newPage();
@@ -69,7 +70,13 @@ async function run(browser,side,allow){
   await choice.waitFor({timeout:45000});
   const peerTraffic=()=>traffic.filter(u=>u.startsWith(peer+'/'));
   assert.deepEqual(peerTraffic(),[],'No peer traffic before consent');
-  await choice.click();
+  if(width){
+    await choice.scrollIntoViewIfNeeded();
+    assert.ok(await choice.evaluate(e=>{
+      const r=e.getBoundingClientRect(); const t=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);return r.left>=0&&r.right<=document.documentElement.clientWidth&&e.contains(t);
+    }), 'Peer consent button is completely visible and can be tapped');
+    await choice.tap();
+  }else await choice.click();
   await page.waitForFunction(()=>document.querySelector('.ns-inputbar')?.dataset.turnActive==='false',{},{timeout:105000});
   const receipts=calls.flatMap(c=>c.messages.filter(m=>m.role==='tool'));
   const sse=(await Promise.all(chunks)).join('\n');
@@ -86,7 +93,7 @@ async function run(browser,side,allow){
     assert.equal(destination.origin,peer);
     assert.equal(new URLSearchParams(destination.hash.slice(1)).get('reading'),'CP03ISSM 2017-08-02T20:00');
     assert.match(await page.locator('#peer-proof').innerText(),/New England · 20:00 · 8\.55 nanomoles.*released/);
-    const [opened]=await Promise.all([page.waitForEvent('popup'),link.click()]);
+    const [opened]=await Promise.all([page.waitForEvent('popup'),width?link.tap():link.click()]);
     await opened.locator(side==='chart'?'#selected[data-station=CP03ISSM]':'#readout[data-station=CP03ISSM]').waitFor();
     assert.equal(opened.url(),destination.href);
   } else {

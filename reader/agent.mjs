@@ -8,17 +8,28 @@ try {
  const {engine}=await boot('#agent-ui',{originUrl:root.href,sandboxWorkerUrl:new URL('runtime/sandbox-worker.js',root).href});
  const draftButton=document.getElementById('draft-peer-check');
  const widgetInput=document.getElementById('ns-input');
+ const inputBar=document.querySelector('#agent-ui .ns-inputbar');
+ let generatedDraft='';
  draftButton.disabled=false;
  draftButton.addEventListener('click',()=>{
    const selection=document.getElementById('selected');
-   if(!selection?.dataset.time||widgetInput.disabled)return;
+   if(!selection?.dataset.time||widgetInput.disabled||inputBar.dataset.turnActive==='true')return;
+   // A shortcut can update its own unchanged suggestion, but not visitor text.
+   if(widgetInput.value.trim()&&widgetInput.value!==generatedDraft){
+     status.textContent='Your existing draft was kept. Clear it to draft a check for this reading.';
+     widgetInput.focus();
+     return;
+   }
    const {station,time}=validateAnchor(anchor(selection.dataset.station,selection.dataset.time));
-   widgetInput.value='Check the other site. For '+station+' at '+time+', first call website_resolve_exact_reading with the station and time. Then call point_here_chart with request exactly '+station+' '+time+'. Use both results to confirm the reading.';
+   generatedDraft='Check the other site. For '+station+' at '+time+', first call website_resolve_exact_reading with the station and time. Then call point_here_chart with request exactly '+station+' '+time+'. Use both results to confirm the reading.';
+   widgetInput.value=generatedDraft;
    widgetInput.dispatchEvent(new Event('input',{bubbles:true}));
+   status.textContent=engine.byokKey&&engine.byokKey!=='demo'
+     ? 'Draft ready. Review it, then choose Send.'
+     : 'Draft ready. Set up a model in AI model settings before sending.';
    widgetInput.focus();
  });
  const proof=document.getElementById('peer-evidence');
- const inputBar=document.querySelector('#agent-ui .ns-inputbar');
  new MutationObserver(()=>{if(inputBar.dataset.turnActive==='true')proof.hidden=true;})
    .observe(inputBar,{attributes:true,attributeFilter:['data-turn-active']});
  const execute=engine.actions.execute.bind(engine.actions);
