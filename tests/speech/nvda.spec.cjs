@@ -24,6 +24,7 @@ test('reads the exact point and announces the station change',async({page,nvda})
  await nvda.navigateToWebContent();
  await nvda.navigateNextHeadingUntil(/Explore readings/i);
  console.log('NVDA browser control:',await nvda.lastSpokenPhrase());
+ await nvda.navigateNextHeadingUntil(/Review thread/i);
  await nvda.navigateNextUntil(/Open exact reading/i);
  await nvda.clearSpokenPhraseLog();
  await nvda.act();
