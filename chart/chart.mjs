@@ -1,6 +1,7 @@
 import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
+async function start(){
 const rows=await fetch('./readings.json').then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();});
 let current=anchor('CE02SHSM','2017-08-02T20:00'), received=null;
 const svgNS='http://www.w3.org/2000/svg';
@@ -56,3 +57,10 @@ function restore(){
 restore();window.addEventListener('hashchange',restore);
 
 $('copy-link').addEventListener('click',async()=>{const input=$('share-url');try{await navigator.clipboard.writeText(input.value);status('Link copied.');}catch{input.closest('details').open=true;input.focus();input.select();status('Link selected. Copy it from this field.');}});
+
+for(const id of ['prev', 'next', 'station', 'prepare', 'sample'])$(id).disabled=false;
+$('data-load-status').hidden=true;
+}
+start().catch(()=>{
+ $('data-load-status').textContent='The readings could not load. Reload the page to try again.';
+});

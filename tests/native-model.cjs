@@ -6,12 +6,14 @@ const router='http://127.0.0.1:8382/v1';
 const key='local-model-only-not-a-secret';
 const fixture=process.env.POINT_HERE_FIXTURE==='1';
 const extra=fixture&&process.env.POINT_HERE_EXTRA==='1';
+const noPeerAction=fixture&&process.env.POINT_HERE_PEER_NO_ACTION==='1';
 function completion(body){
  const tools=body.tools.map(t=>t.function.name);
  const remote=tools.find(name=>name==='point_here_reader'||name==='point_here_chart');
  const last=body.messages.at(-1);
- const final=last.role==='tool';
- const content=final?(last.content.includes('declined')?'Peer check declined.':last.content):null;
+ const plain=noPeerAction&&!remote;
+ const final=last.role==='tool'||plain;
+ const content=plain?'The peer responded in prose and did not call its reading tool.':final?(last.content.includes('declined')?'Peer check declined.':last.content):null;
  const name=body.messages.some(m=>m.content?.startsWith('Check the other site.'))?remote:'website_resolve_exact_reading';
  const args=name===remote?{request:'CP03ISSM 2017-08-02T20:00'+(extra?' synthetic draft sentinel':'')}:{station:'CP03ISSM',time:'2017-08-02T20:00'};
  const delta=final?{content}:{tool_calls:[{index:0,id:'fixture-'+name,type:'function',function:{name,arguments:JSON.stringify(args)}}]};
@@ -82,7 +84,16 @@ async function run(browser,side,allow){
   const sse=(await Promise.all(chunks)).join('\n');
   assert.match(sse,/"tool_calls"/);
   assert.ok(calls.every(c=>c.stream===true));
+  if(allow&&noPeerAction){
+    assert.ok(peerTraffic().some(x=>x.endsWith('/bridge/action-bridge.html')));
+    assert.ok(!peerTraffic().some(x=>x.endsWith('/readings.json')));
+    assert.equal(await page.locator('#peer-evidence').isVisible(),false);
+    await page.getByRole('status').filter({hasText:'No verified reading came back from the other site.'}).waitFor();
+    console.log('PASS: '+side+' distinguishes consent from a verified reading when its peer never calls the tool.');
+    return;
+  }
   if(allow){
+    await page.getByRole('status').filter({hasText:'Verified reading received.'}).waitFor();
     assert.ok(peerTraffic().some(x=>x.endsWith('/bridge/action-bridge.html')));
     assert.ok(peerTraffic().some(x=>x.endsWith('/readings.json')));
     const receipt=receipts.find(m=>/8\.55e-0?9/i.test(m.content)&&m.content.includes(peer));

@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Point Here · Evidence reader</title><link rel="stylesheet" href="./styles.css">
 <body><main class="wrap"><header class="top"><span class="brand">◎ Point Here</span><span class="caps">02 / Evidence reader</span></header>
 <section class="hero"><div class="caps">Nonvisual review / Ocean–air CO₂</div><h1>Find and point back.</h1><p class="soft">Use the evidence reader without opening the original chart. Reply with a reading of your choice.</p></section>
-<div class="grid"><section class="panel"><h2>Explore readings</h2><div class="pin"><h3 id="selected" tabindex="-1" aria-describedby="value">Selected reading</h3><p id="value"></p></div>
-<div class="controls" role="group" aria-label="Choose a reading"><button id="prev">Previous hour</button><button id="next">Next hour</button><button id="station">Switch station</button></div>
+<div class="grid"><section class="panel"><h2>Explore readings</h2><p id="data-load-status" class="quiet" role="status">Loading the readings…</p><div class="pin"><h3 id="selected" tabindex="-1" aria-describedby="value">Selected reading</h3><p id="value"></p></div>
+<div class="controls" role="group" aria-label="Choose a reading"><button id="prev" disabled>Previous hour</button><button id="next" disabled>Next hour</button><button id="station" disabled>Switch station</button></div>
 <p id="reading-live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
 <details><summary>Browse all hourly readings</summary><div class="scroll"><table><caption>Hourly CO₂ flux, Aug 2, 2017 (nmol/m²/s)</caption><thead><tr><th scope="col">Source time</th><th scope="col">Oregon</th><th scope="col">New England</th></tr></thead><tbody id="rows"></tbody></table></div></details></section>
 <section class="panel"><h2>Review thread</h2><div id="thread" class="pin" hidden><h3>Chart question</h3><p id="incoming"></p><blockquote id="question"></blockquote><button id="jump">Open exact reading</button></div>

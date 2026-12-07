@@ -30,8 +30,17 @@ try {
    widgetInput.focus();
  });
  const proof=document.getElementById('peer-evidence');
- new MutationObserver(()=>{if(inputBar.dataset.turnActive==='true')proof.hidden=true;})
-   .observe(inputBar,{attributes:true,attributeFilter:['data-turn-active']});
+ let peerAllowed=false;
+ new MutationObserver(()=>{
+   if(inputBar.dataset.turnActive==='true'){
+     peerAllowed=false;
+     proof.hidden=true;
+   }else if(peerAllowed){
+     status.textContent=proof.hidden
+       ? 'No verified reading came back from the other site. The chat answer may use only this site’s reading.'
+       : 'Verified reading received. Open the exact reading on the other site.';
+   }
+ }).observe(inputBar,{attributes:true,attributeFilter:['data-turn-active']});
  const execute=engine.actions.execute.bind(engine.actions);
  engine.actions.execute=async (...args)=>{
    const receipts=await execute(...args);
@@ -62,14 +71,17 @@ try {
        if(info.peerOrigin!==new URL(peer).host||fields.length!==2)throw Error('Not a public reading request');
        validateAnchor(anchor(...fields));
      }catch{
+       peerAllowed=false;
        status.textContent='The peer was not contacted. Send only a public station code and source hour.';
        return Promise.resolve('decline');
      }
    }
    return requestConsent(info).then(decision=>{
      if(info.kind==='network'&&decision==='decline'){
+       peerAllowed=false;
        status.textContent='Peer check declined. The other site was not contacted.';
      }else if(info.kind==='network'){
+       peerAllowed=true;
        status.textContent='Peer check allowed. Only the public station code and source hour are shared with the other site.';
      }
      return decision;
