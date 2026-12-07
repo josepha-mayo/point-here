@@ -2,9 +2,13 @@
   "name": "point-here-reader-tests",
   "private": true,
   "version": "1.0.0",
-  "engines": {"node": ">=24"},
+  "engines": {
+    "node": ">=24"
+  },
   "devDependencies": {
     "@guidepup/guidepup": "0.38.0",
+    "@guidepup/playwright": "0.21.0",
+    "@playwright/test": "1.62.1",
     "playwright": "1.62.1"
   }
 }

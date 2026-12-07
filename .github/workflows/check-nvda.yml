@@ -25,4 +25,5 @@ jobs:
           npx playwright install chromium
           npx --min-release-age=0 --include=optional --allow-scripts=ffmpeg-static -y @guidepup/setup@0.30.0 install
       - name: Verify actual NVDA announcements
-        run: node tests/screen-reader-speech.cjs --nvda
+        working-directory: tests/speech
+        run: npx playwright test
