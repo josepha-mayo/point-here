@@ -1,6 +1,11 @@
 # Point Here
 Point to an actual reading in a visual chart, open it on an independent keyboard-operated reader, and point back to a different reading in a durable reply. The sites do not share browser storage. Question text is carried only in a user-created URL fragment; anyone holding that URL can read it. Use public sample data, not confidential notes. No messages are sent automatically.
 
+## Public demo
+[Chart Desk](https://point-here-chart.joseph-mayo.chatgpt.site/) · [Evidence Reader](https://point-here-reader.joseph-mayo.chatgpt.site/)
+
+Start in the chart with **Load sample question**. The handoff works without a key; the optional agent requires the visitor to configure a compatible model.
+
 ## Run
 Run `node configure.mjs`, serve `chart/` on localhost:8765 and `reader/` on localhost:8766. The UI is usable without a model account. An optional Open Agentic Web browser runtime and typed read-only station lookup are configured on both origins. The default agent panel requires a visitor model key unless a verified serving endpoint is explicitly configured. No key belongs in the project.
 
