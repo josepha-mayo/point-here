@@ -1,0 +1,58 @@
+import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart} from './protocol.mjs';
+import {peer} from './peer.mjs';
+const $=id=>document.getElementById(id);
+const rows=await fetch('./readings.json').then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();});
+let current=anchor('CE02SHSM','2017-08-02T20:00'), received=null;
+const svgNS='http://www.w3.org/2000/svg';
+const node=(tag,attrs={},content='')=>{const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content)e.textContent=content;return e;};
+function select(a){current=a;$("share").hidden=true;draw();}
+const status=(text)=>{$('status').textContent=text;};
+function draw(){
+ const values=Object.values(rows).flat().map(([,v])=>Number(v)*1e9), lo=Math.floor(Math.min(...values)/100)*100, hi=Math.ceil(Math.max(...values)/100)*100;
+ const X=t=>65+Number(t.slice(11,13))/23*510,Y=v=>32+(hi-Number(v))/(hi-lo)*207;
+ const svg=node('svg',{viewBox:'0 0 600 293',role:'group','aria-label':'Interactive chart of hourly carbon dioxide flux in Oregon and New England'});
+ svg.append(node('text',{x:65,y:18},'CO₂ flux (nmol/m²/s)'));
+ for(let y=lo;y<=hi;y+=100){svg.append(node('line',{x1:64,x2:575,y1:Y(y),y2:Y(y),stroke:y===0?'#8199a9':'#304155','stroke-dasharray':y===0?'5 4':'none'}),node('text',{x:55,y:Y(y)+5,'text-anchor':'end'},String(y)));}
+ for(const h of [0,6,12,18,23]){const s=String(h).padStart(2,'0')+':00';svg.append(node('text',{x:X('2017-08-02T'+s),y:265,'text-anchor':'middle'},s));}
+ for(const [station,points] of Object.entries(rows)){
+ const color=station==='CE02SHSM'?'#70efd0':'#fabb74';
+ let d='',prior=-2;
+ for(const [t,v] of points){const hour=Number(t.slice(11,13));d+=(hour===prior+1?'L':'M')+X(t)+','+Y(Number(v)*1e9)+' ';prior=hour;}
+ svg.append(node('path',{d,fill:'none',stroke:color,'stroke-width':2.2,'stroke-dasharray':station==='CP03ISSM'?'4 3':'none'}));
+ for(const [t,v] of points){
+ const a=anchor(station,t), active=t===current.time&&station===current.station, orig=received?.original.time===t&&received.original.station===station, answer=received?.anchor.time===t&&received.anchor.station===station;
+ if(active||orig||answer)svg.append(node('circle',{cx:X(t),cy:Y(Number(v)*1e9),r:answer?11:8,fill:'none',stroke:answer?'#9dcaff':color,'stroke-width':2}));
+ const px=X(t),py=Y(Number(v)*1e9),size=active?5:4;
+ const mark=station==='CP03ISSM'?node('rect',{x:px-size,y:py-size,width:size*2,height:size*2,rx:1,fill:color,class:'mark'}):node('circle',{cx:px,cy:py,r:size,fill:color,class:'mark'});
+ mark.append(node('title',{},label(a)+' · '+direction(v)));mark.addEventListener('click',()=>select(a));svg.append(mark);
+ }}
+ $('graphic').replaceChildren(svg);
+ const v=findChart(rows,current);$('readout').textContent=label(current)+' · '+(Number(v)*1e9).toPrecision(3)+' nmol/m²/s · '+direction(v);
+ $('readout').dataset.station=current.station;$('readout').dataset.time=current.time;
+}
+function step(delta){const rr=rows[current.station],i=rr.findIndex(([t])=>t===current.time);const hit=rr[i+delta];if(hit)select(anchor(current.station,hit[0]));}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('station').onclick=()=>{const alt=anchor(Object.keys(stations).find(k=>k!==current.station),current.time);try{findChart(rows,alt);select(alt);status('');}catch(e){status(e.message);}};
+$('draft').addEventListener('input',()=>{$('share').hidden=true;});
+const sampleText='Can you check New England at the same hour?';
+$('sample').onclick=()=>{
+ const draft=$('draft');
+ if(draft.value.trim()&&draft.value.trim()!==sampleText){status('Your question is still here. Clear it first to load the sample.');return;}
+ select(anchor('CE02SHSM','2017-08-02T20:00'));
+ draft.value=sampleText;
+ $('share').hidden=true;
+ status('Sample loaded on Oregon at 20:00. Prepare the handoff to open it in the reader.');
+};
+$('prepare').onclick=()=>{try{
+ const p=makeQuestion(current,$('draft').value.trim());const link=new URL(peer);link.hash='question='+encode(p);$('share-url').value=link.href;$('open-reader').href=link.href;$('share').hidden=false;status('Handoff ready.');
+ }catch(e){status(e.message);}};
+function restore(){
+ const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('received').replaceChildren();$('received').hidden=true;status('');draw();
+ try{if(!value){const a=landing(params);if(a){findChart(rows,a);select(a);status('Exact reading ready.');}return;}const p=decode(value);if(p.kind!=='reply')throw Error('The chart needs a reply link.');const origin=findChart(rows,p.original), answer=findChart(rows,p.anchor);received=p;select(p.anchor);
+ const tags=[['h3','Reply received'],['p','Original: '+label(p.original)+' · '+direction(origin)],['p','Reply points to: '+label(p.anchor)+' · '+direction(answer)],['blockquote',p.text]];
+ $('received').replaceChildren(...tags.map(([tag,copy])=>{const n=document.createElement(tag);n.textContent=copy;return n;}));$('received').hidden=false;
+ }catch(e){status(e.message);}
+}
+restore();window.addEventListener('hashchange',restore);
+
+$('copy-link').addEventListener('click',async()=>{const input=$('share-url');try{await navigator.clipboard.writeText(input.value);status('Link copied.');}catch{input.closest('details').open=true;input.focus();input.select();status('Link selected. Copy it from this field.');}});

@@ -1,0 +1,52 @@
+{
+  "brand": "Point Here / reader",
+  "networks": [
+    {
+      "name": "point_here_reader",
+      "front_man": "point_here_reader_guide",
+      "hocon": "../point_here_reader.network.json",
+      "description": "Resolve a version-pinned observation in the independent keyboard evidence reader.",
+      "sample_queries": [
+        "Check in the chart whether CP03ISSM at 2017-08-02T20:00 can be opened."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "byok_router": "https://api.otari.ai/api/v1",
+    "mock": false
+  },
+  "allowed_peers": [
+    "http://localhost:8765"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Typed public station and hour only. Consent required before peer call."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "point_here_reader",
+        "front_man": "point_here_reader_guide",
+        "aliases": [
+          "point_here_reader"
+        ],
+        "url": "point_here_reader"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "actions": {
+    "version": 1,
+    "module": "../site-actions.js",
+    "bridge": "../bridge/action-bridge.html",
+    "agentTools": [
+      "resolve_exact_reading"
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "description": "Resolve a version-pinned observation in the independent keyboard evidence reader.",
+    "sample_queries": [
+      "Check in the chart whether CP03ISSM at 2017-08-02T20:00 can be opened."
+    ]
+  },
+  "llm_config": {
+    "model_name": "alibaba/qwen3.8-flash"
+  },
+  "max_steps": 5,
+  "cruse": {
+    "version": 1
+  },
+  "link_labels": {
+    "http://localhost:8765/point_here_chart": "Point Here Chart Desk"
+  },
+  "tools": [
+    {
+      "name": "point_here_reader_guide",
+      "function": {
+        "description": "Resolve a version-pinned observation in the independent keyboard evidence reader.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "When called by a peer with only a station code and timestamp, call website_resolve_exact_reading with those exact fields. If an input is missing, ask rather than guessing. For a user explicitly asking to check the other site, call its linked tool with request containing exactly one station code and one timestamp separated by a space, with no more content. Station codes CE02SHSM and CP03ISSM are supported; timestamp format YYYY-MM-DDTHH:mm. Never send draft/reply text or credentials. Do not claim a match, or provide a landing URL, unless the exact site tool produced one. Do not claim that the remote page was opened. If permission is declined or an exact reading is not found, report that accurately. Use local website_resolve_exact_reading for requests to inspect this site. Read-only; never create or send a question or reply.",
+      "tools": [
+        "http://localhost:8765/point_here_chart"
+      ]
+    }
+  ]
+}

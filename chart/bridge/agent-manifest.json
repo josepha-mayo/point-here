@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "point_here_chart"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

@@ -1,0 +1,28 @@
+name: Native Windows screen-reader check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nvda:
+    if: github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare native assistive technology
+        run: |
+          npm install --global npm@12
+          npx --min-release-age=0 --include=optional --allow-scripts=ffmpeg-static -y @guidepup/setup@0.30.0 setup --ci
+      - name: Install test dependencies
+        working-directory: tests/speech
+        run: |
+          npm ci --include=optional --ignore-scripts --no-audit --no-fund --no-progress
+          npx playwright install chromium
+          npx --min-release-age=0 --include=optional --allow-scripts=ffmpeg-static -y @guidepup/setup@0.30.0 install
+      - name: Verify actual NVDA announcements
+        run: node tests/screen-reader-speech.cjs --nvda
