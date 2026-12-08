@@ -21,3 +21,5 @@
 
 /* Help text and controls inside the light-background agent need darker ink. */
 #agent-ui .ns-app{--ns-muted:#536174}
+
+#received button[aria-pressed="true"]{background:#234657;border-color:var(--mint);color:var(--text)}
