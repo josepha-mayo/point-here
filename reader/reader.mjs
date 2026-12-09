@@ -4,17 +4,25 @@ const $=id=>document.getElementById(id);
 async function start(){
 const rows=await fetch('./readings.json').then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();});
 const times=Object.keys(rows).sort();
-let selected=anchor('CE02SHSM','2017-08-02T20:00'),question=null;
+let selected=anchor('CE02SHSM','2017-08-02T20:00'),question=null,replyTarget=null;
 function format(v){return (Number(v)*1e9).toPrecision(3);}
 function set(a,{focus=false,announce=false}={}){
  const v=findReader(rows,a);selected=a;$('share').hidden=true;
  $('selected').textContent=label(a);
  $('selected').dataset.station=a.station;$('selected').dataset.time=a.time;
  $('value').textContent=format(v)+' nanomoles per square metre per second. '+direction(v)+'.';
- $('reply-target').textContent='Reply points to '+label(a)+'.';
+ showReplyTarget();
  for(const tr of $('rows').rows)tr.dataset.active=String(tr.dataset.time===a.time);
  if(focus)$('selected').focus();
  if(announce)$('reading-live').textContent=label(a)+'. '+$('value').textContent;
+}
+function updateReplyTargetDescription(){
+ const text='Reply points to '+label(replyTarget??selected)+'.';
+ if($('reply-target').textContent!==text)$('reply-target').textContent=text;
+}
+function showReplyTarget(){
+ updateReplyTargetDescription();
+ $('retarget-reply').hidden=!replyTarget||(replyTarget.station===selected.station&&replyTarget.time===selected.time);
 }
 function status(t){$('status').textContent=t;}
 for(const t of times){const tr=document.createElement('tr');tr.dataset.time=t;for(const [i,k] of ['time','CE02SHSM','CP03ISSM'].entries()){const n=document.createElement(i===0?'th':'td');if(i===0){n.scope='row';n.textContent=t.slice(11);}else{const v=rows[t][k];n.textContent=v===undefined?'No reading':format(v)+' · '+(Number(v)<0?'absorption':Number(v)>0?'release':'neutral');}tr.append(n);} $('rows').append(tr);}
@@ -22,8 +30,19 @@ function step(delta){const list=times.filter(t=>Object.hasOwn(rows[t],selected.s
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('station').onclick=()=>{try{set(anchor(selected.station==='CE02SHSM'?'CP03ISSM':'CE02SHSM',selected.time),{announce:true});status('');}catch(e){status(e.message);}};
 $('jump').onclick=()=>{try{set(question.anchor,{focus:true});status('');}catch(e){status(e.message);}};
-$('draft').addEventListener('input',()=>{$('share').hidden=true;});
-$('prepare').onclick=()=>{try{const p=makeReply(question,selected,$('draft').value.trim());const url=new URL(peer);url.hash='reply='+encode(p);
+$('draft').addEventListener('input',()=>{
+ replyTarget=$('draft').value.trim()?(replyTarget??selected):null;
+ $('share').hidden=true;
+ showReplyTarget();
+});
+$('retarget-reply').onclick=()=>{
+ replyTarget=selected;
+ $('share').hidden=true;
+ updateReplyTargetDescription();
+ $('draft').focus();
+ $('retarget-reply').hidden=true;
+};
+$('prepare').onclick=()=>{try{const p=makeReply(question,replyTarget??selected,$('draft').value.trim());const url=new URL(peer);url.hash='reply='+encode(p);
  $('open-chart').href=url.href;$('share-url').value=url.href;$('share').hidden=false;status('Reply link ready.');
  }catch(e){status(e.message);}};
 // Keep drafts local to this tab and attached to the exact question and reply point.
@@ -33,16 +52,16 @@ function loadLink(){
  if(question){
   const key=draftKey(question), text=$('draft').value;
   drafts.delete(key);
-  if(text)drafts.set(key,{text,selected});
+  if(text)drafts.set(key,{text,selected,replyTarget});
   if(drafts.size>24)drafts.delete(drafts.keys().next().value);
  }
  $('draft').value='';
  const params=new URLSearchParams(location.hash.slice(1));
- question=null;$('reading-live').textContent='';$('thread').hidden=true;$('editor').hidden=true;$('share').hidden=true;$('empty').hidden=false;status('');
+ question=null;replyTarget=null;$('reading-live').textContent='';$('thread').hidden=true;$('editor').hidden=true;$('share').hidden=true;$('empty').hidden=false;status('');
  try{
   if(params.has('question')){
    const p=decode(params.get('question'));if(p.kind!=='question')throw Error('The reader needs a question link.');
-   findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;const saved=drafts.get(draftKey(p));$('draft').value=saved?.text??'';set(saved?.selected??p.anchor);
+   findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;const saved=drafts.get(draftKey(p));$('draft').value=saved?.text??'';replyTarget=saved?.replyTarget??null;set(saved?.selected??p.anchor);
   }else{const a=landing(params);if(a){set(a);status('Exact reading ready.');}}
  }catch(e){status(e.message);}
 }

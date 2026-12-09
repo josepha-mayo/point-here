@@ -18,7 +18,7 @@ const {site,tls}=require('./test-origins.cjs');
   }
   const first=await link('Check Oregon’s CO₂?'), second=await link('A separate review of the same reading.');
   await r.goto(first);await button(r,'Open exact reading').waitFor();
-  const draft=r.getByLabel('Your reply on the selected reading');
+  const draft=r.getByLabel('Your reply');
   await button(r,'Switch station').click();
   await draft.fill('New England releases CO₂ — same hour.');
   await button(r,'Prepare reply link').click();
@@ -34,7 +34,7 @@ const {site,tls}=require('./test-origins.cjs');
   assert.equal(await draft.inputValue(),'Second review draft.');
   const separate=await browser.newContext({ignoreHTTPSErrors:!!tls});const fresh=await separate.newPage();
   await fresh.goto(first);
-  assert.equal(await fresh.getByLabel('Your reply on the selected reading').inputValue(),'');
+  assert.equal(await fresh.getByLabel('Your reply').inputValue(),'');
   await c.goto(site.chart+'/#reply=bogus');
   await c.getByRole('status').filter({hasText:'Invalid share link.'}).waitFor();
   assert.equal(await c.getByRole('link',{name:'Open in reader'}).isVisible(),false);
