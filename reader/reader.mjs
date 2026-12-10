@@ -6,7 +6,7 @@ const times=Object.keys(rows).sort();
 let selected=anchor('CE02SHSM','2017-08-02T20:00'),question=null,replyTarget=null;
 function format(v){return (Number(v)*1e9).toPrecision(3);}
 function set(a,{focus=false,announce=false}={}){
- const v=findReader(rows,a);selected=a;$('share').hidden=true;
+ const v=findReader(rows,a);selected=a;
  $('selected').textContent=label(a);
  $('selected').dataset.station=a.station;$('selected').dataset.time=a.time;
  $('value').textContent=format(v)+' nanomoles per square metre per second. '+direction(v)+'.';
@@ -39,11 +39,12 @@ $('draft').addEventListener('input',()=>{
 $('retarget-reply').onclick=()=>{
  replyTarget=selected;
  $('share').hidden=true;
+ status('Target changed. Prepare a new link to share the update.');
  updateReplyTargetDescription();
  $('draft').focus();
  $('retarget-reply').hidden=true;
 };
-$('prepare').onclick=()=>{try{const p=makeReply(question,replyTarget??selected,$('draft').value.trim());const url=new URL(peer);url.hash='reply='+encode(p);
+$('prepare').onclick=()=>{try{if(!$('share').hidden){status('Reply link ready.');return;}const p=makeReply(question,replyTarget??selected,$('draft').value.trim());const url=new URL(peer);url.hash='reply='+encode(p);
  $('open-chart').href=url.href;$('share-url').value=url.href;$('share').hidden=false;status('Reply link ready.');
  }catch(e){status(e.message);}};
 // Keep drafts local to this tab and attached to the exact question and reply point.
@@ -51,8 +52,10 @@ const drafts=new Map();
 const draftKey=p=>JSON.stringify([p.id,p.anchor.revision,p.anchor.station,p.anchor.time,p.text]);
 $('incoming-jump').onclick=()=>$('thread-heading').focus();
 function loadLink(){
+ const previousKey=question?draftKey(question):null;
+ const restorePrepared=previousKey!==null&&!$('share').hidden;
  if(question){
-  const key=draftKey(question), text=$('draft').value;
+  const key=previousKey, text=$('draft').value;
   drafts.delete(key);
   if(text)drafts.set(key,{text,selected,replyTarget});
   if(drafts.size>24)drafts.delete(drafts.keys().next().value);
@@ -64,6 +67,7 @@ function loadLink(){
   if(params.has('question')){
    const p=decode(params.get('question'));if(p.kind!=='question')throw Error('The reader needs a question link.');
    findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;const saved=drafts.get(draftKey(p));$('draft').value=saved?.text??'';replyTarget=saved?.replyTarget??null;set(saved?.selected??p.anchor);$('incoming-jump').hidden=false;
+   if(restorePrepared&&draftKey(p)===previousKey){$('share').hidden=false;status('Reply link ready.');}
   }else{const a=landing(params);if(a){set(a);status('Exact reading ready.');}}
  }catch(e){status(e.message);}
 }

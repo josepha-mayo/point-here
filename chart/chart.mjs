@@ -6,7 +6,7 @@ let current=anchor('CE02SHSM','2017-08-02T20:00'), received=null, questionTarget
 const svgNS='http://www.w3.org/2000/svg';
 const node=(tag,attrs={},content='')=>{const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content)e.textContent=content;return e;};
 function select(a,{announce=false}={}){
- closeStationPicker();current=a;$('share').hidden=true;draw();showQuestionTarget();
+ closeStationPicker();current=a;draw();showQuestionTarget();
  if(announce){
   const value=findChart(rows,a);
   $('reading-live').textContent=label(a)+'. '+format(value)+' nanomoles per square metre per second. '+direction(value)+'.';
@@ -86,6 +86,7 @@ $('draft').addEventListener('input',()=>{
 $('retarget-question').onclick=()=>{
  questionTarget=current;
  $('share').hidden=true;
+ status('Target changed. Prepare a new link to share the update.');
  $('draft').focus();
  showQuestionTarget();
 };
@@ -93,7 +94,10 @@ const sampleText='Can you check New England at the same hour?';
 $('sample').onclick=()=>{
  const draft=$('draft');
  if(draft.value.trim()&&draft.value.trim()!==sampleText){status('Your question is still here. Clear it first to load the sample.');return;}
- select(anchor('CE02SHSM','2017-08-02T20:00'));
+ const sampleAnchor=anchor('CE02SHSM','2017-08-02T20:00');
+ const reuse=!$('share').hidden&&draft.value.trim()===sampleText&&sameReading(questionTarget??current,sampleAnchor);
+ select(sampleAnchor);
+ if(reuse){status('Handoff ready.');return;}
  draft.value=sampleText;
  questionTarget=current;
  showQuestionTarget();
@@ -101,11 +105,12 @@ $('sample').onclick=()=>{
  status('Sample loaded on Oregon at 20:00. Prepare the handoff to open it in the reader.');
 };
 $('prepare').onclick=()=>{try{
+ if(!$('share').hidden){status('Handoff ready.');return;}
  const p=makeQuestion(questionTarget??current,$('draft').value.trim());const link=new URL(peer);link.hash='question='+encode(p);$('share-url').value=link.href;$('open-reader').href=link.href;$('share').hidden=false;status('Handoff ready.');
  }catch(e){status(e.message);}};
 $('incoming-jump').onclick=()=>$('received-heading')?.focus();
 function restore(){
- const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('incoming-jump').hidden=true;closeStationPicker();$('reading-live').textContent='';$('share').hidden=true;$('received').replaceChildren();$('received').hidden=true;status('');draw();
+ const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('incoming-jump').hidden=true;closeStationPicker();$('reading-live').textContent='';$('received').replaceChildren();$('received').hidden=true;status('');draw();
  try{if(!value){const a=landing(params);if(a){findChart(rows,a);select(a);status('Exact reading ready.');}return;}const p=decode(value);if(p.kind!=='reply')throw Error('The chart needs a reply link.');const origin=findChart(rows,p.original), answer=findChart(rows,p.anchor);received=p;select(p.anchor);
  const heading=document.createElement('h3');heading.id='received-heading';heading.tabIndex=-1;heading.textContent='Reply received';
  const evidence=(prefix,a,v)=>{const n=document.createElement('p');n.textContent=prefix+': '+readingSummary(a,v);return n;};
@@ -117,7 +122,7 @@ function restore(){
  if(sameReading(p.original,p.anchor)){controls.append(locate('Select shared reading',p.anchor));}
  else{controls.append(locate('Select original reading',p.original),locate('Select reply reading',p.anchor));}
  $('received').replaceChildren(...children,controls);$('received').hidden=false;$('incoming-jump').hidden=false;
- }catch(e){status(e.message);}
+ }catch(e){$('share').hidden=true;status(e.message);}
 }
 restore();if($('draft').value.trim())questionTarget=current;showQuestionTarget();window.addEventListener('hashchange',restore);
 
