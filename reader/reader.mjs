@@ -1,4 +1,4 @@
-import {landing,anchor,direction,label,timeOf,makeReply,encode,decode,findReader,validateReaderRows} from './protocol.mjs';
+import {landing,anchor,direction,label,timeOf,makeReply,encode,decode,findReader,validateReaderRows,checkSampleRevision} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
 function start(rows){
@@ -100,6 +100,7 @@ async function loadReadings(){
   const response=await fetch('./readings.json',{signal:request.signal,cache:retry.hidden?'default':'reload'});
   if(!response.ok)throw Error('Data unavailable');
   rows=validateReaderRows(await response.json());
+  await checkSampleRevision(rows,'reader');
   findReader(rows,anchor('CE02SHSM','2017-08-02T20:00'));
  }catch{
   loadStatus.textContent='The readings couldn’t load. Try again without leaving this page.';

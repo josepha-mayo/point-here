@@ -58,3 +58,16 @@ export function landing(param){
  const [station,time,...rest]=input.split(' ');if(rest.length)throw Error('Invalid reading link.');
  return validateAnchor({revision:param.get('revision'),measure,station,time});
 }
+
+// Digest of the 47 expected [station, source hour, original value] triples.
+// This checks the bundled data for the declared revision, not who hosts it.
+const sampleDigest='1a7232390853594cc151b7bc39ef845e7fcf4dcfa9481383bf90cf43b4c18fc9';
+export async function checkSampleRevision(rows,side){
+ const triples=side==='chart'
+  ?Object.entries(rows).flatMap(([s,series])=>series.map(([t,v])=>[s,t,v]))
+  :Object.entries(rows).flatMap(([t,row])=>Object.entries(row).map(([s,v])=>[s,t,v]));
+ const bytes=new TextEncoder().encode(JSON.stringify(triples.map(triple=>JSON.stringify(triple)).sort()));
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(digest!==sampleDigest)throw Error('Readings do not match this data revision.');
+ return rows;
+}

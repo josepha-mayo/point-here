@@ -1,4 +1,4 @@
-import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart,validateChartRows} from './protocol.mjs';
+import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart,validateChartRows,checkSampleRevision} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
 function start(rows){
@@ -152,7 +152,12 @@ async function loadReadings(){
   const response=await fetch('./readings.json',{signal:request.signal,cache:retry.hidden?'default':'reload'});
   if(!response.ok)throw Error('Data unavailable');
   rows=validateChartRows(await response.json());
+  await checkSampleRevision(rows,'chart');
   findChart(rows,anchor('CE02SHSM','2017-08-02T20:00'));
+  // The data file's row order is not part of a reading's identity.
+  rows=Object.fromEntries(Object.entries(rows).map(([station,series])=>[
+   station,series.slice().sort(([left],[right])=>left<right?-1:left>right?1:0)
+  ]));
  }catch{
   loadStatus.textContent='The readings couldn’t load. Try again without leaving this page.';
   retry.hidden=false;

@@ -19,10 +19,10 @@ for(const [i,view] of ['chart','reader'].entries()){
  set(view+'/peer.mjs','export const peer='+JSON.stringify(peer.href)+';'),set(view+'/agent-manifest.json',manifest),set(view+'/'+name+'.network.json',network),set(view+'/links.json',{version:1,networks:{[name]:{}}}),
  set(view+'/bridge/agent-manifest.json',{networks:[{name}],actions:{version:1,module:'./bridge-actions.js'}}),
  set(view+'/.well-known/agent-manifest.json',{...manifest,networks:manifest.networks.map(n=>({...n,hocon:'../'+n.hocon.slice(2)})),actions:{...manifest.actions,module:'../site-actions.js',bridge:'../bridge/action-bridge.html'}}),
- set(view+'/site-actions.js',`import {anchor, ${i?'findReader':'findChart'}, revision, measure} from './protocol.mjs';
+ set(view+'/site-actions.js',`import {anchor, ${i?'findReader':'findChart'}, revision, checkSampleRevision} from './protocol.mjs';
 export function defineExact(extra={}){return {name:'resolve_exact_reading',effect:'read',description:'Read a public exact CO₂ flux observation from this site. Takes only station and source hour.',
 inputSchema:{type:'object',properties:{station:{type:'string',enum:['CE02SHSM','CP03ISSM']},time:{type:'string',minLength:16,maxLength:16}},required:['station','time'],additionalProperties:false},
-async execute({station,time}){try{const a=anchor(station,time);const r=await fetch(new URL('./readings.json',import.meta.url));if(!r.ok)throw Error('Data unavailable');const v=${i?'findReader':'findChart'}(await r.json(),a);
+async execute({station,time}){try{const a=anchor(station,time);const r=await fetch(new URL('./readings.json',import.meta.url));if(!r.ok)throw Error('Data unavailable');const v=${i?'findReader':'findChart'}(await checkSampleRevision(await r.json(),'${view}'),a);
 const url=new URL('./',import.meta.url);url.hash=new URLSearchParams({reading:station+' '+time, revision});return {status:'exact',anchor:a,value:v,unit:'mol/m²/s',landing:url.href};}
 catch{return {status:'no-exact-reading'};}},...extra};}
 export function registerActions(registry){registry.register(defineExact());}`)
