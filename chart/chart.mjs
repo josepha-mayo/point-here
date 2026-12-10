@@ -71,9 +71,12 @@ function draw(){
 function step(delta){const rr=rows[current.station],i=rr.findIndex(([t])=>t===current.time);const hit=rr[i+delta];if(hit){select(anchor(current.station,hit[0]),{announce:true});status('');}else{status(delta<0?'First available reading for this station.':'Last available reading for this station.');}}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('station').onclick=()=>{const alt=anchor(Object.keys(stations).find(k=>k!==current.station),current.time);try{findChart(rows,alt);select(alt,{announce:true});status('');}catch(e){status(e.message);}};
-function showQuestionTarget(){
+function updateQuestionTargetDescription(){
  const description='Question points to '+label(questionTarget??current)+'.';
  if($('question-target').textContent!==description)$('question-target').textContent=description;
+}
+function showQuestionTarget(){
+ updateQuestionTargetDescription();
  $('retarget-question').hidden=!questionTarget||sameReading(questionTarget,current);
 }
 $('draft').addEventListener('input',()=>{
@@ -87,8 +90,9 @@ $('retarget-question').onclick=()=>{
  questionTarget=current;
  $('share').hidden=true;
  status('Target changed. Prepare a new link to share the update.');
+ updateQuestionTargetDescription();
  $('draft').focus();
- showQuestionTarget();
+ $('retarget-question').hidden=true;
 };
 const sampleText='Can you check New England at the same hour?';
 $('sample').onclick=()=>{
