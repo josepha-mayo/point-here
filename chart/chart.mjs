@@ -1,4 +1,4 @@
-import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart} from './protocol.mjs';
+import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart,validateChartRows} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
 function start(rows){
@@ -34,7 +34,9 @@ function chooseStation(t,choices){
 picker.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeStationPicker();$('graphic').focus({preventScroll:true});}});
 
 function draw(){
- const values=Object.values(rows).flat().map(([,v])=>Number(v)*1e9), lo=Math.floor(Math.min(...values)/100)*100, hi=Math.ceil(Math.max(...values)/100)*100;
+ const values=Object.values(rows).flat().map(([,v])=>Number(v)*1e9);
+ let lo=Math.floor(Math.min(...values)/100)*100, hi=Math.ceil(Math.max(...values)/100)*100;
+ if(hi===lo){const margin=Math.max(100,Math.abs(lo)*0.01);lo-=margin;hi+=margin;}
  const X=t=>65+Number(t.slice(11,13))/23*510,Y=v=>32+(hi-Number(v))/(hi-lo)*207;
  const byTime=new Map();
  for(const [station,points] of Object.entries(rows))for(const [t,v] of points){
@@ -43,7 +45,8 @@ function draw(){
  }
  const svg=node('svg',{viewBox:'0 0 600 293',role:'group','aria-label':'Interactive chart of hourly carbon dioxide flux in Oregon and New England'});
  svg.append(node('text',{x:65,y:18},'CO₂ flux (nmol/m²/s)'));
- for(let y=lo;y<=hi;y+=100){svg.append(node('line',{x1:64,x2:575,y1:Y(y),y2:Y(y),stroke:y===0?'#8199a9':'#304155','stroke-dasharray':y===0?'5 4':'none'}),node('text',{x:55,y:Y(y)+5,'text-anchor':'end'},String(y)));}
+ const tickStep=Math.max(100,Math.ceil((hi-lo)/1200)*100);
+ for(let tick=0;tick<=12;tick++){const y=lo+tick*tickStep;if(y>hi)break;svg.append(node('line',{x1:64,x2:575,y1:Y(y),y2:Y(y),stroke:y===0?'#8199a9':'#304155','stroke-dasharray':y===0?'5 4':'none'}),node('text',{x:55,y:Y(y)+5,'text-anchor':'end'},String(y)));}
  for(const h of [0,6,12,18,23]){const s=String(h).padStart(2,'0')+':00';svg.append(node('text',{x:X('2017-08-02T'+s),y:265,'text-anchor':'middle'},s));}
  for(const [station,points] of Object.entries(rows)){
  const color=station==='CE02SHSM'?'#70efd0':'#fabb74';
@@ -118,7 +121,19 @@ function restore(){
 }
 restore();if($('draft').value.trim())questionTarget=current;showQuestionTarget();window.addEventListener('hashchange',restore);
 
-$('copy-link').addEventListener('click',async()=>{const input=$('share-url');try{await navigator.clipboard.writeText(input.value);status('Link copied.');}catch{input.closest('details').open=true;input.focus();input.select();status('Link selected. Copy it from this field.');}});
+let latestCopy=0;
+$('copy-link').addEventListener('click',async()=>{
+ const share=$('share'),input=$('share-url'),value=input.value,attempt=++latestCopy;
+ const stillCurrent=()=>attempt===latestCopy&&!share.hidden&&input.value===value;
+ try{
+  await navigator.clipboard.writeText(value);
+  if(stillCurrent())status('Link copied.');
+ }catch{
+  if(!stillCurrent())return;
+  input.closest('details').open=true;input.focus();input.select();
+  status('Link selected. Copy it from this field.');
+ }
+});
 
 for(const id of ['prev', 'next', 'station', 'prepare', 'sample'])$(id).disabled=false;
 $('data-load-status').hidden=true;
@@ -136,8 +151,7 @@ async function loadReadings(){
  try{
   const response=await fetch('./readings.json',{signal:request.signal,cache:retry.hidden?'default':'reload'});
   if(!response.ok)throw Error('Data unavailable');
-  rows=await response.json();
-  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw Error('Data unavailable');
+  rows=validateChartRows(await response.json());
   findChart(rows,anchor('CE02SHSM','2017-08-02T20:00'));
  }catch{
   loadStatus.textContent='The readings couldn’t load. Try again without leaving this page.';

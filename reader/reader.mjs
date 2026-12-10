@@ -1,4 +1,4 @@
-import {landing,anchor,direction,label,timeOf,makeReply,encode,decode,findReader} from './protocol.mjs';
+import {landing,anchor,direction,label,timeOf,makeReply,encode,decode,findReader,validateReaderRows} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
 function start(rows){
@@ -69,7 +69,19 @@ function loadLink(){
 }
 set(selected);loadLink();window.addEventListener('hashchange',loadLink);
 
-$('copy-link').addEventListener('click',async()=>{const input=$('share-url');try{await navigator.clipboard.writeText(input.value);status('Link copied.');}catch{input.closest('details').open=true;input.focus();input.select();status('Link selected. Copy it from this field.');}});
+let latestCopy=0;
+$('copy-link').addEventListener('click',async()=>{
+ const share=$('share'),input=$('share-url'),value=input.value,attempt=++latestCopy;
+ const stillCurrent=()=>attempt===latestCopy&&!share.hidden&&input.value===value;
+ try{
+  await navigator.clipboard.writeText(value);
+  if(stillCurrent())status('Link copied.');
+ }catch{
+  if(!stillCurrent())return;
+  input.closest('details').open=true;input.focus();input.select();
+  status('Link selected. Copy it from this field.');
+ }
+});
 
 for(const id of ['prev', 'next', 'station'])$(id).disabled=false;
 $('data-load-status').hidden=true;
@@ -87,8 +99,7 @@ async function loadReadings(){
  try{
   const response=await fetch('./readings.json',{signal:request.signal,cache:retry.hidden?'default':'reload'});
   if(!response.ok)throw Error('Data unavailable');
-  rows=await response.json();
-  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw Error('Data unavailable');
+  rows=validateReaderRows(await response.json());
   findReader(rows,anchor('CE02SHSM','2017-08-02T20:00'));
  }catch{
   loadStatus.textContent='The readings couldn’t load. Try again without leaving this page.';

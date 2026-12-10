@@ -21,8 +21,35 @@ export function validate(p){
 }
 export const encode=p=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(validate(p))))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 export function decode(s){if(typeof s!=='string'||!s||s.length>6000||!/^[\w-]+$/.test(s))throw Error('Invalid share link.');let parsed;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))));}catch{throw Error('Invalid share link.');}return validate(parsed);}
-export function findChart(rows,a){validateAnchor(a);const matches=rows[a.station]?.filter(([t])=>t===a.time);if(matches?.length!==1)throw Error('The chart cannot locate that exact reading.');return matches[0][1];}
-export function findReader(rows,a){validateAnchor(a);const v=rows[a.time]?.[a.station];if(typeof v!=='string'||!Number.isFinite(Number(v)))throw Error('The reader does not have that exact reading.');return v;}
+const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+const decimal=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const flux=v=>typeof v==='string'&&decimal.test(v)&&Number.isFinite(Number(v)*4e9);
+function checkFlux(v){if(!flux(v))throw Error('Invalid flux value.');}
+export function validateChartRows(rows){
+ if(!record(rows)||!Object.keys(rows).length)throw Error('Invalid chart readings.');
+ for(const [station,series] of Object.entries(rows)){
+  if(!Object.hasOwn(stations,station)||!Array.isArray(series)||!series.length)throw Error('Invalid chart series.');
+  const seen=new Set();
+  for(const pair of series){
+   if(!Array.isArray(pair)||pair.length!==2)throw Error('Invalid chart row.');
+   const [time,value]=pair;
+   validateAnchor(anchor(station,time));checkFlux(value);
+   if(seen.has(time))throw Error('Duplicate chart reading.');
+   seen.add(time);
+  }
+ }
+ return rows;
+}
+export function validateReaderRows(rows){
+ if(!record(rows)||!Object.keys(rows).length)throw Error('Invalid reader readings.');
+ for(const [time,row] of Object.entries(rows)){
+  if(!record(row)||!Object.keys(row).length)throw Error('Invalid reader row.');
+  for(const [station,value] of Object.entries(row)){validateAnchor(anchor(station,time));checkFlux(value);}
+ }
+ return rows;
+}
+export function findChart(rows,a){validateAnchor(a);const matches=Array.isArray(rows?.[a.station])?rows[a.station].filter(pair=>Array.isArray(pair)&&pair[0]===a.time):null;if(matches?.length!==1||matches[0].length!==2||!flux(matches[0][1]))throw Error('The chart cannot locate that exact reading.');return matches[0][1];}
+export function findReader(rows,a){validateAnchor(a);const v=rows?.[a.time]?.[a.station];if(!flux(v))throw Error('The reader does not have that exact reading.');return v;}
 export const timeOf=a=>a.time.slice(11);
 export const label=a=>stations[a.station]+' · '+timeOf(a);
 export function direction(v){return Number(v)<0?'Ocean absorbed CO₂':Number(v)>0?'Ocean released CO₂':'No net exchange';}
