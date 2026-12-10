@@ -20,7 +20,7 @@ export function validate(p){
  return p;
 }
 export const encode=p=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(validate(p))))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-export function decode(s){if(typeof s!=='string'||!s||s.length>6000||!/^[\w-]+$/.test(s))throw Error('Invalid share link.');try{return validate(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)))));}catch(e){if(e instanceof SyntaxError||e instanceof DOMException)throw Error('Invalid share link.');throw e;}}
+export function decode(s){if(typeof s!=='string'||!s||s.length>6000||!/^[\w-]+$/.test(s))throw Error('Invalid share link.');let parsed;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))));}catch{throw Error('Invalid share link.');}return validate(parsed);}
 export function findChart(rows,a){validateAnchor(a);const matches=rows[a.station]?.filter(([t])=>t===a.time);if(matches?.length!==1)throw Error('The chart cannot locate that exact reading.');return matches[0][1];}
 export function findReader(rows,a){validateAnchor(a);const v=rows[a.time]?.[a.station];if(typeof v!=='string'||!Number.isFinite(Number(v)))throw Error('The reader does not have that exact reading.');return v;}
 export const timeOf=a=>a.time.slice(11);

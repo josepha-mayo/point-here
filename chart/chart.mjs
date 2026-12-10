@@ -1,8 +1,7 @@
 import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
-async function start(){
-const rows=await fetch('./readings.json').then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();});
+function start(rows){
 let current=anchor('CE02SHSM','2017-08-02T20:00'), received=null, questionTarget=null;
 const svgNS='http://www.w3.org/2000/svg';
 const node=(tag,attrs={},content='')=>{const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content)e.textContent=content;return e;};
@@ -76,7 +75,9 @@ function showQuestionTarget(){
 }
 $('draft').addEventListener('input',()=>{
  questionTarget=$('draft').value.trim()?(questionTarget??current):null;
+ const hadLink=!$('share').hidden;
  $('share').hidden=true;
+ if(hadLink)status('Draft changed. Prepare a new link to share the update.');
  showQuestionTarget();
 });
 $('retarget-question').onclick=()=>{
@@ -99,10 +100,11 @@ $('sample').onclick=()=>{
 $('prepare').onclick=()=>{try{
  const p=makeQuestion(questionTarget??current,$('draft').value.trim());const link=new URL(peer);link.hash='question='+encode(p);$('share-url').value=link.href;$('open-reader').href=link.href;$('share').hidden=false;status('Handoff ready.');
  }catch(e){status(e.message);}};
+$('incoming-jump').onclick=()=>$('received-heading')?.focus();
 function restore(){
- const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;closeStationPicker();$('reading-live').textContent='';$('share').hidden=true;$('received').replaceChildren();$('received').hidden=true;status('');draw();
+ const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('incoming-jump').hidden=true;closeStationPicker();$('reading-live').textContent='';$('share').hidden=true;$('received').replaceChildren();$('received').hidden=true;status('');draw();
  try{if(!value){const a=landing(params);if(a){findChart(rows,a);select(a);status('Exact reading ready.');}return;}const p=decode(value);if(p.kind!=='reply')throw Error('The chart needs a reply link.');const origin=findChart(rows,p.original), answer=findChart(rows,p.anchor);received=p;select(p.anchor);
- const heading=document.createElement('h3');heading.id='received-heading';heading.textContent='Reply received';
+ const heading=document.createElement('h3');heading.id='received-heading';heading.tabIndex=-1;heading.textContent='Reply received';
  const evidence=(prefix,a,v)=>{const n=document.createElement('p');n.textContent=prefix+': '+readingSummary(a,v);return n;};
  const replyText=document.createElement('blockquote');replyText.textContent=p.text;
  const children=[heading,evidence('Original',p.original,origin),evidence('Reply points to',p.anchor,answer),replyText];
@@ -111,16 +113,44 @@ function restore(){
   button.addEventListener('click',()=>{select(a,{announce:true});status('');});return button;};
  if(sameReading(p.original,p.anchor)){controls.append(locate('Select shared reading',p.anchor));}
  else{controls.append(locate('Select original reading',p.original),locate('Select reply reading',p.anchor));}
- $('received').replaceChildren(...children,controls);$('received').hidden=false;
+ $('received').replaceChildren(...children,controls);$('received').hidden=false;$('incoming-jump').hidden=false;
  }catch(e){status(e.message);}
 }
-restore();showQuestionTarget();window.addEventListener('hashchange',restore);
+restore();if($('draft').value.trim())questionTarget=current;showQuestionTarget();window.addEventListener('hashchange',restore);
 
 $('copy-link').addEventListener('click',async()=>{const input=$('share-url');try{await navigator.clipboard.writeText(input.value);status('Link copied.');}catch{input.closest('details').open=true;input.focus();input.select();status('Link selected. Copy it from this field.');}});
 
 for(const id of ['prev', 'next', 'station', 'prepare', 'sample'])$(id).disabled=false;
 $('data-load-status').hidden=true;
 }
-start().catch(()=>{
- $('data-load-status').textContent='The readings could not load. Reload the page to try again.';
-});
+const retry=$('retry-readings'), loadStatus=$('data-load-status');
+let loading=false;
+async function loadReadings(){
+ if(loading)return;
+ loading=true;
+ retry.setAttribute('aria-disabled','true');
+ loadStatus.textContent='Loading the readings…';
+ const request=new AbortController();
+ const timeout=setTimeout(()=>request.abort(),30_000);
+ let rows;
+ try{
+  const response=await fetch('./readings.json',{signal:request.signal,cache:retry.hidden?'default':'reload'});
+  if(!response.ok)throw Error('Data unavailable');
+  rows=await response.json();
+  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw Error('Data unavailable');
+  findChart(rows,anchor('CE02SHSM','2017-08-02T20:00'));
+ }catch{
+  loadStatus.textContent='The readings couldn’t load. Try again without leaving this page.';
+  retry.hidden=false;
+  retry.removeAttribute('aria-disabled');
+  loading=false;
+  return;
+ }finally{clearTimeout(timeout);}
+ const shouldRestoreFocus=document.activeElement===retry;
+ start(rows);
+ retry.hidden=true;
+ retry.removeAttribute('aria-disabled');
+ if(shouldRestoreFocus)$('readout').focus();
+}
+retry.onclick=loadReadings;
+void loadReadings();

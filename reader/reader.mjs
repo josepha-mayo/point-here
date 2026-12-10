@@ -1,8 +1,7 @@
 import {landing,anchor,direction,label,timeOf,makeReply,encode,decode,findReader} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
-async function start(){
-const rows=await fetch('./readings.json').then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json();});
+function start(rows){
 const times=Object.keys(rows).sort();
 let selected=anchor('CE02SHSM','2017-08-02T20:00'),question=null,replyTarget=null;
 function format(v){return (Number(v)*1e9).toPrecision(3);}
@@ -32,7 +31,9 @@ $('station').onclick=()=>{try{set(anchor(selected.station==='CE02SHSM'?'CP03ISSM
 $('jump').onclick=()=>{try{set(question.anchor,{focus:true});status('');}catch(e){status(e.message);}};
 $('draft').addEventListener('input',()=>{
  replyTarget=$('draft').value.trim()?(replyTarget??selected):null;
+ const hadLink=!$('share').hidden;
  $('share').hidden=true;
+ if(hadLink)status('Draft changed. Prepare a new link to share the update.');
  showReplyTarget();
 });
 $('retarget-reply').onclick=()=>{
@@ -48,6 +49,7 @@ $('prepare').onclick=()=>{try{const p=makeReply(question,replyTarget??selected,$
 // Keep drafts local to this tab and attached to the exact question and reply point.
 const drafts=new Map();
 const draftKey=p=>JSON.stringify([p.id,p.anchor.revision,p.anchor.station,p.anchor.time,p.text]);
+$('incoming-jump').onclick=()=>$('thread-heading').focus();
 function loadLink(){
  if(question){
   const key=draftKey(question), text=$('draft').value;
@@ -57,11 +59,11 @@ function loadLink(){
  }
  $('draft').value='';
  const params=new URLSearchParams(location.hash.slice(1));
- question=null;replyTarget=null;$('reading-live').textContent='';$('thread').hidden=true;$('editor').hidden=true;$('share').hidden=true;$('empty').hidden=false;status('');
+ question=null;replyTarget=null;$('incoming-jump').hidden=true;$('reading-live').textContent='';$('thread').hidden=true;$('editor').hidden=true;$('share').hidden=true;$('empty').hidden=false;status('');
  try{
   if(params.has('question')){
    const p=decode(params.get('question'));if(p.kind!=='question')throw Error('The reader needs a question link.');
-   findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;const saved=drafts.get(draftKey(p));$('draft').value=saved?.text??'';replyTarget=saved?.replyTarget??null;set(saved?.selected??p.anchor);
+   findReader(rows,p.anchor);question=p;$('incoming').textContent=label(p.anchor);$('question').textContent=p.text;$('empty').hidden=true;$('thread').hidden=false;$('editor').hidden=false;const saved=drafts.get(draftKey(p));$('draft').value=saved?.text??'';replyTarget=saved?.replyTarget??null;set(saved?.selected??p.anchor);$('incoming-jump').hidden=false;
   }else{const a=landing(params);if(a){set(a);status('Exact reading ready.');}}
  }catch(e){status(e.message);}
 }
@@ -72,6 +74,34 @@ $('copy-link').addEventListener('click',async()=>{const input=$('share-url');try
 for(const id of ['prev', 'next', 'station'])$(id).disabled=false;
 $('data-load-status').hidden=true;
 }
-start().catch(()=>{
- $('data-load-status').textContent='The readings could not load. Reload the page to try again.';
-});
+const retry=$('retry-readings'), loadStatus=$('data-load-status');
+let loading=false;
+async function loadReadings(){
+ if(loading)return;
+ loading=true;
+ retry.setAttribute('aria-disabled','true');
+ loadStatus.textContent='Loading the readings…';
+ const request=new AbortController();
+ const timeout=setTimeout(()=>request.abort(),30_000);
+ let rows;
+ try{
+  const response=await fetch('./readings.json',{signal:request.signal,cache:retry.hidden?'default':'reload'});
+  if(!response.ok)throw Error('Data unavailable');
+  rows=await response.json();
+  if(!rows||typeof rows!=='object'||Array.isArray(rows))throw Error('Data unavailable');
+  findReader(rows,anchor('CE02SHSM','2017-08-02T20:00'));
+ }catch{
+  loadStatus.textContent='The readings couldn’t load. Try again without leaving this page.';
+  retry.hidden=false;
+  retry.removeAttribute('aria-disabled');
+  loading=false;
+  return;
+ }finally{clearTimeout(timeout);}
+ const shouldRestoreFocus=document.activeElement===retry;
+ start(rows);
+ retry.hidden=true;
+ retry.removeAttribute('aria-disabled');
+ if(shouldRestoreFocus)$('selected').focus();
+}
+retry.onclick=loadReadings;
+void loadReadings();

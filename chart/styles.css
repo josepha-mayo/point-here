@@ -23,3 +23,11 @@
 #agent-ui .ns-app{--ns-muted:#536174}
 
 #received button[aria-pressed="true"]{background:#234657;border-color:var(--mint);color:var(--text)}
+
+/* SVG text scales with the plot. Keep axis labels legible on narrow phones. */
+@media(max-width:900px){
+ #graphic svg text{font-size:24px}
+ #graphic svg text:first-child{font-size:22px;transform:translateY(8px)}
+ #graphic svg text[y="265"]{transform:translateY(14px)}
+ #graphic svg text[x="575"]{text-anchor:end}
+}
