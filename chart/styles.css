@@ -31,3 +31,18 @@
  #graphic svg text[y="265"]{transform:translateY(14px)}
  #graphic svg text[x="575"]{text-anchor:end}
 }
+
+
+/* Honor the system's contrast palette without losing the two station shapes. */
+@media (forced-colors: active) {
+  #graphic svg text { fill: CanvasText; }
+  #graphic svg path, #graphic svg circle:not(.mark) { stroke: CanvasText; }
+  #graphic svg line { stroke: CanvasText; opacity: .25; }
+  #graphic svg line[stroke-dasharray="5 4"] { opacity: .65; }
+  #graphic svg .mark { fill: CanvasText; }
+}
+
+/* Keep question, reply, and navigation control edges visible on dark panels. */
+:root{--review-control-edge:#6d8498}
+.grid :is(button:not(.primary):enabled,a.btn,textarea:enabled,input:enabled){border-color:var(--review-control-edge)}
+.grid :is(textarea,input)::placeholder{color:var(--soft);opacity:1}

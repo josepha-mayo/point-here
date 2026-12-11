@@ -23,3 +23,8 @@
 #agent-ui .ns-app{--ns-muted:#536174}
 
 #received button[aria-pressed="true"]{background:#234657;border-color:var(--mint);color:var(--text)}
+
+/* Keep question, reply, and navigation control edges visible on dark panels. */
+:root{--review-control-edge:#6d8498}
+.grid :is(button:not(.primary):enabled,a.btn,textarea:enabled,input:enabled){border-color:var(--review-control-edge)}
+.grid :is(textarea,input)::placeholder{color:var(--soft);opacity:1}

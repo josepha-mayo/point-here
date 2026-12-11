@@ -18,18 +18,26 @@ const readingSummary=(a,v)=>label(a)+' · '+format(v)+' nmol/m²/s · '+directio
 const sameReading=(a,b)=>a.station===b.station&&a.time===b.time;
 const picker=$('station-picker');
 function closeStationPicker(){picker.hidden=true;picker.replaceChildren();}
-function chooseStation(t,choices){
- const hour=timeOf({time:t});
- picker.setAttribute('aria-label','Choose a station at '+hour);
- const heading=document.createElement('p');heading.textContent='These marks overlap. Choose a reading at '+hour+'.';
+function chooseReading(choices,hour=null){
+ picker.setAttribute('aria-label',hour?'Choose a station at '+hour:'Choose an exact reading');
+ const heading=document.createElement('p');
+ heading.textContent=hour?'These marks overlap. Choose a reading at '+hour+'.':'That tap was between hours. Choose the exact reading.';
  const controls=document.createElement('div');controls.className='controls';
- for(const [station,value] of choices){
-  const a=anchor(station,t),b=document.createElement('button');b.type='button';
-  b.textContent=stations[station]+' · '+format(value)+' nmol/m²/s';
+ for(const [a,value] of choices){
+  const b=document.createElement('button');b.type='button';
+  b.textContent=(hour?stations[a.station]:label(a))+' · '+format(value)+' nmol/m²/s';
   b.addEventListener('click',()=>{select(a);status('');$('readout').focus({preventScroll:true});});
   controls.append(b);
  }
+ if(!hour){
+  const keep=document.createElement('button');keep.type='button';keep.textContent='Keep current reading';
+  keep.addEventListener('click',()=>{closeStationPicker();$('readout').focus({preventScroll:true});});
+  controls.append(keep);
+ }
  picker.replaceChildren(heading,controls);picker.hidden=false;controls.firstChild.focus();
+}
+function chooseStation(t,choices){
+ chooseReading(choices.map(([station,value])=>[anchor(station,t),value]),timeOf({time:t}));
 }
 picker.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeStationPicker();$('graphic').focus({preventScroll:true});}});
 
@@ -38,7 +46,7 @@ function draw(){
  let lo=Math.floor(Math.min(...values)/100)*100, hi=Math.ceil(Math.max(...values)/100)*100;
  if(hi===lo){const margin=Math.max(100,Math.abs(lo)*0.01);lo-=margin;hi+=margin;}
  const X=t=>65+Number(t.slice(11,13))/23*510,Y=v=>32+(hi-Number(v))/(hi-lo)*207;
- const byTime=new Map();
+ const byTime=new Map(),touchMarks=[];
  for(const [station,points] of Object.entries(rows))for(const [t,v] of points){
   if(!byTime.has(t))byTime.set(t,[]);
   byTime.get(t).push([station,v]);
@@ -61,8 +69,36 @@ function draw(){
  mark.append(node('title',{},label(a)+' · '+direction(v)));mark.addEventListener('click',()=>{const peers=byTime.get(t);
   // A selected mark grows to 5 SVG units; a neighbouring mark is 4.
   if(peers.length===2&&Math.abs(Y(Number(peers[0][1])*1e9)-Y(Number(peers[1][1])*1e9))<=9){chooseStation(t,peers);return;}
-  select(a,{announce:true});status('');});svg.append(mark);
+  select(a,{announce:true});status('');});svg.append(mark);touchMarks.push({mark,a});
  }}
+ // Touch can land between the small rendered marks at phone widths.
+ // Recover nearby marks and ask which reading when the tap spans hours.
+ let touchUp=null;
+ svg.addEventListener('pointerdown',()=>{touchUp=null;},{capture:true});
+ svg.addEventListener('pointercancel',()=>{touchUp=null;},{capture:true});
+ svg.addEventListener('pointerup',event=>{
+  if(event.pointerType==='touch')touchUp={x:event.clientX,y:event.clientY,t:event.timeStamp};
+ },{capture:true});
+ svg.addEventListener('click',event=>{
+  const tap=touchUp;touchUp=null;
+  // Some WebKit versions label the click following a touch as mouse.
+  const paired=event.detail>0&&tap&&event.timeStamp>=tap.t&&event.timeStamp-tap.t<=750&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<=16;
+  if((event.pointerType!=='touch'&&!paired)||!(['svg','line','path'].includes(event.target.localName)||event.target.classList.contains('mark')))return;
+  const {x,y}=paired?tap:{x:event.clientX,y:event.clientY};
+  const nearby=touchMarks.map(({mark,a})=>{
+   const box=mark.getBoundingClientRect(),dx=Math.abs(x-(box.left+box.right)/2);
+   return {a,dx,distance:Math.hypot(dx,y-(box.top+box.bottom)/2)};
+  }).filter(({distance})=>distance<=8).sort((x,y)=>x.dx-y.dx||x.distance-y.distance);
+  if(!nearby.length)return;
+  if(nearby.some(({a})=>a.time!==nearby[0].a.time)){
+   event.stopPropagation();
+   chooseReading(nearby.map(({a})=>a).sort((a,b)=>a.time.localeCompare(b.time)||a.station.localeCompare(b.station)).map(a=>[a,findChart(rows,a)]));
+   return;
+  }
+  const sameHour=nearby;
+  if(sameHour.length>1){event.stopPropagation();chooseStation(sameHour[0].a.time,byTime.get(sameHour[0].a.time));}
+  else if(!event.target.classList.contains('mark')){select(sameHour[0].a,{announce:true});status('');}
+ },{capture:true});
  $('graphic').replaceChildren(svg);
  const v=findChart(rows,current);$('readout').textContent=readingSummary(current,v);
  $('readout').dataset.station=current.station;$('readout').dataset.time=current.time;
