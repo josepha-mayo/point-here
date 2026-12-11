@@ -1,12 +1,13 @@
 import {landing,anchor,direction,label,stations,timeOf,makeQuestion,encode,decode,findChart,validateChartRows,checkSampleRevision} from './protocol.mjs';
 import {peer} from './peer.mjs';
 const $=id=>document.getElementById(id);
+const browseStatus=text=>{$('browse-status').textContent=text;};
 function start(rows){
 let current=anchor('CE02SHSM','2017-08-02T20:00'), received=null, questionTarget=null;
 const svgNS='http://www.w3.org/2000/svg';
 const node=(tag,attrs={},content='')=>{const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(content)e.textContent=content;return e;};
 function select(a,{announce=false}={}){
- closeStationPicker();current=a;draw();showQuestionTarget();
+ browseStatus('');closeStationPicker();current=a;draw();showQuestionTarget();
  if(announce){
   const value=findChart(rows,a);
   $('reading-live').textContent=label(a)+'. '+format(value)+' nanomoles per square metre per second. '+direction(value)+'.';
@@ -104,9 +105,9 @@ function draw(){
  $('readout').dataset.station=current.station;$('readout').dataset.time=current.time;
  for(const b of $('received').querySelectorAll('button[data-station]'))b.setAttribute('aria-pressed',String(sameReading(current,b.dataset)));
 }
-function step(delta){const rr=rows[current.station],i=rr.findIndex(([t])=>t===current.time);const hit=rr[i+delta];if(hit){select(anchor(current.station,hit[0]),{announce:true});status('');}else{status(delta<0?'First available reading for this station.':'Last available reading for this station.');}}
+function step(delta){const rr=rows[current.station],i=rr.findIndex(([t])=>t===current.time);const hit=rr[i+delta];if(hit){select(anchor(current.station,hit[0]),{announce:true});status('');}else{browseStatus(delta<0?'First available reading for this station.':'Last available reading for this station.');}}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-$('station').onclick=()=>{const alt=anchor(Object.keys(stations).find(k=>k!==current.station),current.time);try{findChart(rows,alt);select(alt,{announce:true});status('');}catch(e){status(e.message);}};
+$('station').onclick=()=>{const alt=anchor(Object.keys(stations).find(k=>k!==current.station),current.time);try{findChart(rows,alt);select(alt,{announce:true});status('');}catch{browseStatus(stations[alt.station]+' has no reading at '+timeOf(alt)+'. Still showing '+stations[current.station]+'.');}};
 function updateQuestionTargetDescription(){
  const description='Question points to '+label(questionTarget??current)+'.';
  if($('question-target').textContent!==description)$('question-target').textContent=description;
@@ -150,6 +151,7 @@ $('prepare').onclick=()=>{try{
  }catch(e){status(e.message);}};
 $('incoming-jump').onclick=()=>$('received-heading')?.focus();
 function restore(){
+ browseStatus('');
  const params=new URLSearchParams(location.hash.slice(1)), value=params.get('reply');received=null;$('incoming-jump').hidden=true;closeStationPicker();$('reading-live').textContent='';$('received').replaceChildren();$('received').hidden=true;status('');draw();
  try{if(!value){const a=landing(params);if(a){findChart(rows,a);select(a);status('Exact reading ready.');}return;}const p=decode(value);if(p.kind!=='reply')throw Error('The chart needs a reply link.');const origin=findChart(rows,p.original), answer=findChart(rows,p.anchor);received=p;select(p.anchor);
  const heading=document.createElement('h3');heading.id='received-heading';heading.tabIndex=-1;heading.textContent='Reply received';

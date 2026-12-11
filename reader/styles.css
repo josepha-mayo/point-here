@@ -28,3 +28,5 @@
 :root{--review-control-edge:#6d8498}
 .grid :is(button:not(.primary):enabled,a.btn,textarea:enabled,input:enabled){border-color:var(--review-control-edge)}
 .grid :is(textarea,input)::placeholder{color:var(--soft);opacity:1}
+
+.browse-status:empty{margin:0;min-height:0}
